@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="纯前端电子印章生成器，支持圆形业务专用章、斜排章别与高清 PNG 导出。" />
+    <title>SealMaker 网页版 · 电子印章生成器</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='28' fill='none' stroke='%23c62828' stroke-width='4'/><path d='M32 16l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z' fill='%23c62828'/></svg>" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-seal" aria-hidden="true">章</div>
+          <div>
+            <h1>SealMaker 网页版</h1>
+            <p>圆形章 / 业务专用章 / 椭圆发票章 · 本地渲染 · 508 DPI PNG</p>
+          </div>
+        </div>
+        <div class="badges" aria-label="特性">
+          <span>纯前端</span>
+          <span>不上传</span>
+          <span>离线可用</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="controls" aria-label="印章参数">
+          <section class="card">
+            <div class="card-head">
+              <h2>基础信息</h2>
+              <span class="eyebrow">01</span>
+            </div>
+            <div class="field">
+              <label for="companyName">公司名称</label>
+              <input id="companyName" type="text" maxlength="30" autocomplete="off" />
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="recordNo">备案号</label>
+                <input id="recordNo" type="text" maxlength="24" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="sealType">章别</label>
+                <input id="sealType" type="text" maxlength="12" autocomplete="off" />
+              </div>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="sealNo">章号</label>
+                <input id="sealNo" type="text" maxlength="6" autocomplete="off" />
+              </div>
+              <div class="field">
+                <label for="sealColor">颜色</label>
+                <select id="sealColor">
+                  <option value="red">红色</option>
+                  <option value="blue">蓝色</option>
+                  <option value="black">黑色</option>
+                  <option value="green">绿色</option>
+                  <option value="purple">紫色</option>
+                  <option value="orange">橙色</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>版式</h2>
+              <span class="eyebrow">02</span>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="shape">章形</label>
+                <select id="shape">
+                  <option value="circle">圆形章</option>
+                  <option value="ellipse">椭圆章</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="preset">预置</label>
+                <select id="preset"></select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="fontFamily">字体</label>
+              <select id="fontFamily">
+                <option value="SimSun, Songti SC, serif">宋体</option>
+                <option value="FangSong, STFangsong, serif">仿宋</option>
+                <option value="SimHei, Heiti SC, sans-serif">黑体</option>
+                <option value="Microsoft YaHei, PingFang SC, sans-serif">微软雅黑</option>
+                <option value="KaiTi, STKaiti, serif">楷体</option>
+              </select>
+            </div>
+            <label class="switch">
+              <input id="texture" type="checkbox" checked />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span>印泥颗粒质感</span>
+            </label>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>尺寸与弧度</h2>
+              <span class="eyebrow">03</span>
+            </div>
+
+            <div class="range-field circle-only">
+              <div class="range-head"><label for="diameter">圆章直径</label><output data-value-for="diameter"></output></div>
+              <input id="diameter" type="range" min="30" max="50" step="0.5" />
+            </div>
+            <div class="range-field circle-only">
+              <div class="range-head"><label for="starRadius">五角星半径</label><output data-value-for="starRadius"></output></div>
+              <input id="starRadius" type="range" min="3" max="10" step="0.1" />
+            </div>
+            <div class="range-field circle-only">
+              <div class="range-head"><label for="recordArc">备案号弧度</label><output data-value-for="recordArc"></output></div>
+              <input id="recordArc" type="range" min="60" max="180" step="1" />
+            </div>
+            <div class="range-field">
+              <div class="range-head"><label for="typeAngle">章别角度</label><output data-value-for="typeAngle"></output></div>
+              <input id="typeAngle" type="range" min="-30" max="30" step="1" />
+              <p class="hint">正值向右上倾斜，0° 为水平</p>
+            </div>
+            <div class="range-field">
+              <div class="range-head"><label for="typeOffset">章别下移</label><output data-value-for="typeOffset"></output></div>
+              <input id="typeOffset" type="range" min="0" max="4" step="0.1" />
+            </div>
+
+            <div class="range-field ellipse-only">
+              <div class="range-head"><label for="axisA">长轴直径</label><output data-value-for="axisA"></output></div>
+              <input id="axisA" type="range" min="30" max="50" step="0.5" />
+            </div>
+            <div class="range-field ellipse-only">
+              <div class="range-head"><label for="axisB">短轴直径</label><output data-value-for="axisB"></output></div>
+              <input id="axisB" type="range" min="20" max="40" step="0.5" />
+            </div>
+
+            <div class="range-field">
+              <div class="range-head"><label for="companyArc">公司名弧度</label><output data-value-for="companyArc"></output></div>
+              <input id="companyArc" type="range" min="150" max="330" step="1" />
+            </div>
+            <div class="range-field">
+              <div class="range-head"><label for="arcGap">弧形间距</label><output data-value-for="arcGap"></output></div>
+              <input id="arcGap" type="range" min="0.2" max="4" step="0.1" />
+            </div>
+            <div class="range-field">
+              <div class="range-head"><label for="borderWidth">边框宽度</label><output data-value-for="borderWidth"></output></div>
+              <input id="borderWidth" type="range" min="0.5" max="2" step="0.05" />
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>字号</h2>
+              <span class="eyebrow">04</span>
+            </div>
+            <div class="range-field">
+              <div class="range-head"><label for="companyFont">公司名字号</label><output data-value-for="companyFont"></output></div>
+              <input id="companyFont" type="range" min="4" max="10" step="0.1" />
+            </div>
+            <div class="range-field">
+              <div class="range-head"><label for="recordFont">备案号字号</label><output data-value-for="recordFont"></output></div>
+              <input id="recordFont" type="range" min="1.5" max="4" step="0.1" />
+            </div>
+            <div class="range-field">
+              <div class="range-head"><label for="typeFont">章别字号</label><output data-value-for="typeFont"></output></div>
+              <input id="typeFont" type="range" min="2" max="7" step="0.1" />
+            </div>
+            <div class="range-field">
+              <div class="range-head"><label for="numberFont">章号字号</label><output data-value-for="numberFont"></output></div>
+              <input id="numberFont" type="range" min="1.5" max="4" step="0.1" />
+            </div>
+          </section>
+
+          <div class="control-actions">
+            <button id="resetPreset" class="button ghost" type="button">恢复当前预置</button>
+          </div>
+        </aside>
+
+        <section class="stage" aria-label="印章预览">
+          <div class="preview-card">
+            <div class="preview-head">
+              <div>
+                <span class="eyebrow">LIVE PREVIEW</span>
+                <h2>印章预览</h2>
+              </div>
+              <span id="previewSize" class="size-pill"></span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="sealCanvas" width="920" height="920" aria-label="印章预览"></canvas>
+            </div>
+            <div class="preview-foot">
+              <span id="previewInfo">纯本地 Canvas 渲染</span>
+              <span>透明背景 · 508 DPI</span>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="downloadPng" class="button primary" type="button">下载 PNG（透明背景）</button>
+            <button id="copyPng" class="button secondary" type="button">复制图片</button>
+          </div>
+
+          <p class="disclaimer">
+            仅供设计演示、教学与合法文档排版参考。生成结果不具有法律效力，严禁用于伪造印章等违法行为。
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

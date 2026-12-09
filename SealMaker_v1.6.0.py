@@ -187,6 +187,12 @@ CIRCLE_PRESETS = {
     "行政/司法机关":  {"circle_diameter": 42.0, "border_width": 1.0, "star_radius": 7.0,
                         "font_size_company": 7.0, "font_size_record": 1.65, "font_size_center": 4.0,
                         "font_size_no": 2.4, "company_arc": 250, "record_arc": 80, "arc_gap": 1.2},
+    "业务专用章（直排）": {"circle_diameter": 42.0, "border_width": 1.2, "star_radius": 7.0,
+                        "font_size_company": 7.0, "font_size_record": 2.0, "font_size_center": 5.2,
+                        "font_size_no": 2.2, "company_arc": 220, "record_arc": 80, "arc_gap": 1.2,
+                        "seal_type_angle": 12.0, "seal_type_offset": 0.8, "seal_type": "业务专用章",
+                        "company_width_scale": 0.85, "center_width_scale": 0.95,
+                        "record_no": "", "seal_no": ""},
 }
 
 ELLIPSE_PRESETS = {
@@ -254,6 +260,7 @@ DEFAULT_PARAMS = {
     "font_size_company": 7.0, "font_size_record": 2.0,
     "font_size_center": 4.0, "font_size_no": 2.2,
     "arc_gap": 1.2, "company_arc": 250.0,
+    "seal_type_angle": 0.0, "seal_type_offset": 0.0,
     "company_width_scale": 0.72, "record_width_scale": 1.0, "center_width_scale": 1.0,
     "sim_noise": 1.0, "sim_blur": 0.4, "sim_break": 0.0, "sim_security": 10.0,
 }
@@ -278,6 +285,8 @@ UI_ITEMS = [
     ("circle", "slider", "备案号弧度", "record_arc",      60,   180,  1,    ""),
     ("ellipse", "slider", "长轴直径",  "axis_a",          30.0, 50.0, 0.5, "mm"),
     ("ellipse", "slider", "短轴直径",  "axis_b",          20.0, 40.0, 0.5, "mm"),
+    ("common", "slider", "章别角度",   "seal_type_angle", -30.0, 30.0, 1.0, "°"),
+    ("common", "slider", "章别下移",   "seal_type_offset", 0.0, 4.0, 0.1, "mm"),
     ("common", "slider", "公司名字号", "font_size_company", 5.0, 10.0, 0.1, "mm"),
     ("common", "slider", "备案号字号", "font_size_record",  1.5, 4.0,  0.1, "mm"),
     ("common", "slider", "章型字号",   "font_size_center",  2.0, 6.0,  0.1, "mm"),
@@ -436,7 +445,10 @@ class SealEngine:
                 for dy in (-1, 0, 1):
                     draw.text((x + dx, y + dy), text, font=font, fill=color)
 
-    def stamp_h_text(self, img, cx, y, text, font, color, width_scale=1.0):
+    def stamp_h_text(self, img, cx, y, text, font, color, width_scale=1.0, angle=0.0):
+        if abs(angle) > 0.01:
+            return self.stamp_h_text_rotated(img, cx, y, text, font, color,
+                                             width_scale, angle)
         probe = ImageDraw.Draw(img)
         b = probe.textbbox((0, 0), text, font=font)
         tw, th = b[2] - b[0], b[3] - b[1]
@@ -456,6 +468,23 @@ class SealEngine:
         tmp = tmp.resize((max(1, int(tmp.width * width_scale)), tmp.height), LANCZOS)
         img.paste(tmp, (int(cx - tmp.width / 2), int(y + th / 2.0 - tmp.height / 2)), tmp)
         return tmp.width, th
+
+    def stamp_h_text_rotated(self, img, cx, y, text, font, color,
+                             width_scale=1.0, angle=0.0):
+        probe = ImageDraw.Draw(img)
+        b = probe.textbbox((0, 0), text, font=font)
+        tw, th = max(1, b[2] - b[0]), max(1, b[3] - b[1])
+        asc, desc = font.getmetrics()
+        pad = 8
+        tmp = Image.new("RGBA", (tw + pad * 2, asc + desc + pad * 2), (0, 0, 0, 0))
+        tmp_y = int((tmp.height - (asc + desc)) / 2)
+        self.bold_text(ImageDraw.Draw(tmp), pad - b[0], tmp_y, text, font, color)
+        if width_scale != 1.0:
+            tmp = tmp.resize((max(1, int(tmp.width * width_scale)), tmp.height), LANCZOS)
+        rot = tmp.rotate(angle, expand=True, resample=BICUBIC, fillcolor=(0, 0, 0, 0))
+        center_y = y + th / 2.0
+        img.paste(rot, (int(cx - rot.width / 2), int(center_y - rot.height / 2)), rot)
+        return int(tw * width_scale), th
 
     def fit_font(self, draw, text, font_getter, px_size, max_w):
         px_size = max(8, int(px_size))
@@ -920,10 +949,12 @@ class SealEngine:
 
         # 中心文字块规划（先于弧线，备案号弧半径需要避让它）
         seal_type, seal_no = p.get("seal_type", "").strip(), p.get("seal_no", "").strip()
-        max_w = diameter * 0.62
+        max_w = diameter * 0.72
         cent_scale = p.get("center_width_scale", 1.0)
         type_px = self.mm2px(p.get("font_size_center", 4.0))
         no_px = self.mm2px(p.get("font_size_no", 2.2))
+        type_angle = float(p.get("seal_type_angle", 0.0))
+        type_offset = self.mm2px(p.get("seal_type_offset", 0.0))
         gap_line = self.mm2px(0.5)
         need_h = ((type_px if seal_type else 0) + (no_px if seal_no else 0)
                   + (gap_line if (seal_type and seal_no) else 0))
@@ -931,6 +962,9 @@ class SealEngine:
         zone_bottom = cy + inner_r - gap
         y_min = cy + int(star_r * 0.55)            # 极端配置下允许上移的下限
         avail_h = zone_bottom - y_block
+        if type_offset and need_h:
+            y_block = min(y_block + type_offset, max(y_min, zone_bottom - need_h))
+            avail_h = zone_bottom - y_block
         if need_h > avail_h:
             if avail_h > 0:
                 k = max(0.35, avail_h / need_h)
@@ -969,7 +1003,8 @@ class SealEngine:
 
         if seal_type:
             f = self.fit_font(draw, seal_type, font_getter, type_px, max_w / cent_scale)
-            _, th = self.stamp_h_text(img, cx, y_block, seal_type, f, color, cent_scale)
+            _, th = self.stamp_h_text(img, cx, y_block, seal_type, f, color,
+                                      cent_scale, angle=type_angle)
             y_block += th + gap_line
         if seal_no:
             no_text = f"（{seal_no}）"
@@ -1603,6 +1638,10 @@ class SealUI:
                 sl, inp, _, _, _, step = self.widgets[k]
                 sl.set(v)
                 self._set_entry(inp, v, step)
+            elif k in self.widgets and isinstance(self.widgets[k], ttk.Entry):
+                w = self.widgets[k]
+                w.delete(0, tk.END)
+                w.insert(0, v)
         if "font_family" in preset:
             disp = next((k for k, v in FONT_MAP.items() if v == preset["font_family"]), "宋体")
             self.widgets["font_family"].set(disp)
